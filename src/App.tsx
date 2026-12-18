@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 const CONTACT_EMAIL = "knjenga545@gmail.com";
 const CONTACT_PHONE = "0739813474";
+const WHATSAPP_PHONE = "254739813474";
 
 type IconName =
   | "arrow"
@@ -18,6 +19,7 @@ type IconName =
   | "server"
   | "shop"
   | "social"
+  | "whatsapp"
   | "close";
 
 function Icon({ name, className = "" }: { name: IconName; className?: string }) {
@@ -78,6 +80,12 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
         <circle cx="17" cy="7" r="3" />
         <circle cx="12" cy="17" r="3" />
         <path d="m9.5 9 1.2 5M14.5 9l-1.2 5M10 7h4" />
+      </>
+    ),
+    whatsapp: (
+      <>
+        <path d="M20 11.4a8.1 8.1 0 0 1-12.2 7L4 20l1.5-3.6A8.1 8.1 0 1 1 20 11.4Z" />
+        <path d="M8.4 8.2c.2-.4.4-.5.7-.5h.5c.2 0 .4.1.5.4l.8 1.8c.1.3.1.5-.1.7l-.6.7c-.2.2-.2.4-.1.6.5.9 1.2 1.6 2.1 2.1.2.1.4.1.6-.1l.7-.6c.2-.2.4-.2.7-.1l1.8.8c.3.1.4.3.4.5v.5c0 .3-.1.6-.5.7-.5.3-1.1.4-1.7.3-1.2-.2-2.7-1-4-2.3-1.3-1.3-2.1-2.8-2.3-4-.1-.6 0-1.2.3-1.7Z" />
       </>
     ),
     close: <path d="m6 6 12 12M18 6 6 18" />,
@@ -183,10 +191,15 @@ function gmailComposeUrl(subject = "Website enquiry", body = "") {
   return `https://mail.google.com/mail/?${query.toString()}`;
 }
 
+function whatsappUrl(message = "Hello, I would like to ask about your services.") {
+  return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`;
+}
+
 export default function App() {
-  const [activeService, setActiveService] = useState<number | null>(0);
+  const [activeService, setActiveService] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [formStatus, setFormStatus] = useState("");
+  const selectedService = services[activeService];
 
   useEffect(() => {
     const targets = document.querySelectorAll<HTMLElement>(".reveal");
@@ -205,6 +218,27 @@ export default function App() {
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
   }, []);
+
+  const handleServiceTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const tabKeys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!tabKeys.includes(event.key)) return;
+
+    event.preventDefault();
+    const currentTab = (event.target as HTMLElement).closest<HTMLElement>("[role='tab']");
+    const currentIndex = currentTab ? Number(currentTab.dataset.index) : activeService;
+    let nextIndex = currentIndex;
+
+    if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = services.length - 1;
+    else if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % services.length;
+    } else {
+      nextIndex = (currentIndex - 1 + services.length) % services.length;
+    }
+
+    setActiveService(nextIndex);
+    document.getElementById(`service-tab-${nextIndex}`)?.focus();
+  };
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -319,37 +353,69 @@ export default function App() {
               </p>
             </div>
 
-            <div className="services-list" aria-label="Our services">
-              {services.map((service, index) => {
-                const isOpen = activeService === index;
-                const detailId = `service-detail-${index}`;
+            <div className="services-interface reveal">
+              <div
+                className="services-tabs"
+                role="tablist"
+                aria-label="Choose a service"
+                aria-orientation="horizontal"
+                onKeyDown={handleServiceTabKeyDown}
+              >
+                {services.map((service, index) => {
+                  const isSelected = activeService === index;
 
-                return (
-                  <article className={`service-item reveal${isOpen ? " service-item--open" : ""}`} key={service.number}>
+                  return (
                     <button
-                      className="service-item__trigger"
+                      className={`service-tab${isSelected ? " service-tab--active" : ""}`}
+                      id={`service-tab-${index}`}
                       type="button"
-                      aria-expanded={isOpen}
-                      aria-controls={detailId}
-                      onClick={() => setActiveService(isOpen ? null : index)}
+                      role="tab"
+                      aria-selected={isSelected}
+                      aria-controls="service-panel"
+                      tabIndex={isSelected ? 0 : -1}
+                      data-index={index}
+                      key={service.number}
+                      onClick={() => setActiveService(index)}
                     >
-                      <span className="service-item__number">{service.number}</span>
-                      <span className="service-item__icon"><Icon name={service.icon} /></span>
-                      <span className="service-item__copy">
-                        <strong>{service.title}</strong>
-                        <span>{service.summary}</span>
+                      <span className="service-tab__meta">
+                        <span>{service.number}</span>
+                        <Icon name={service.icon} />
                       </span>
-                      <span className="service-item__chevron"><Icon name="chevron" /></span>
+                      <span className="service-tab__title">{service.title}</span>
                     </button>
-                    <div className="service-item__detail" id={detailId} hidden={!isOpen}>
-                      <p>{service.detail}</p>
-                      <a href={gmailComposeUrl(`Enquiry about ${service.title}`)} target="_blank" rel="noreferrer">
-                        Ask about this service <Icon name="arrowUpRight" />
-                      </a>
-                    </div>
-                  </article>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <div
+                className="service-panel"
+                role="tabpanel"
+                id="service-panel"
+                aria-labelledby={`service-tab-${activeService}`}
+                tabIndex={0}
+                key={activeService}
+              >
+                <div className="service-panel__copy">
+                  <p className="service-panel__eyebrow">Service / {selectedService.number}</p>
+                  <h3>{selectedService.title}</h3>
+                  <p className="service-panel__summary">{selectedService.summary}</p>
+                  <p className="service-panel__detail">{selectedService.detail}</p>
+                </div>
+                <div className="service-panel__actions">
+                  <span className="service-panel__icon"><Icon name={selectedService.icon} /></span>
+                  <a className="service-panel__link" href={gmailComposeUrl(`Enquiry about ${selectedService.title}`)} target="_blank" rel="noreferrer">
+                    Ask about this service <Icon name="arrowUpRight" />
+                  </a>
+                  <a
+                    className="service-panel__link service-panel__link--whatsapp"
+                    href={whatsappUrl(`Hello, I am interested in ${selectedService.title}. Could you tell me more?`)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Icon name="whatsapp" /> Chat on WhatsApp <Icon name="arrowUpRight" />
+                  </a>
+                </div>
+              </div>
             </div>
 
             <p className="services-note reveal">
@@ -394,6 +460,19 @@ export default function App() {
                   <span className="contact-direct__icon"><Icon name="phone" /></span>
                   <span>
                     <small>Call us</small>
+                    <strong>073 981 3474</strong>
+                  </span>
+                  <Icon name="arrowUpRight" className="contact-direct__arrow" />
+                </a>
+                <a
+                  className="contact-direct__item"
+                  href={whatsappUrl("Hello, I am interested in your services. Please tell me more.")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <span className="contact-direct__icon"><Icon name="whatsapp" /></span>
+                  <span>
+                    <small>WhatsApp</small>
                     <strong>073 981 3474</strong>
                   </span>
                   <Icon name="arrowUpRight" className="contact-direct__arrow" />
